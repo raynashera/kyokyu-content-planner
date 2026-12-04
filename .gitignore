@@ -1,0 +1,8 @@
+# Kredensial database: JANGAN di-commit
+config.php
+
+# Editor dan sistem
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
