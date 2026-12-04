@@ -1,105 +1,72 @@
-<?php include('db_connect.php'); ?>
-<?php $conn = getConnectionToDatabase(); ?>
 <?php
-$order = isset($_GET['order']) ? $_GET['order'] : 'publish_date';
-$order = in_array($order, ['publish_date', 'priority_level']) ? $order : 'publish_date';
-$orderDirection = $order === 'priority_level' ? 'ASC' : 'ASC';
-?>
-<!DOCTYPE html>
-<html>
-<head>
-    <title>View All Content</title>
-    <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
-    <style>
-        .badge-secondary { background-color: #6c757d; }
-        .badge-warning { background-color: #ffc107; color: black; }
-        .badge-success { background-color: #28a745; }
-        .table thead th {
-            position: sticky;
-            top: 0;
-            background: white;
-            z-index: 1;
-        }
-    </style>
-</head>
-<body>
-<div class="container">
-    <?php include('menu.php'); ?>
-    <h2>All Content Entries</h2>
 
-    <!-- Search -->
-    <div class="row mb-3">
-        <div class="col-md-4">
-            <input type="text" id="searchInput" class="form-control" placeholder="🔍 Search Title or Platform">
+require_once __DIR__ . '/db_connect.php';
+require_once __DIR__ . '/includes/functions.php';
+
+// Nama kolom tidak bisa dikirim sebagai parameter prepared statement,
+// jadi urutan dibatasi dengan whitelist.
+$sortOptions = [
+    'date'     => ['label' => 'Publish date', 'sql' => 'publish_date ASC, id ASC'],
+    'priority' => ['label' => 'Priority', 'sql' => 'priority_level ASC, publish_date ASC'],
+    'newest'   => ['label' => 'Recently added', 'sql' => 'id DESC'],
+];
+$sort = $_GET['sort'] ?? 'date';
+if (!array_key_exists($sort, $sortOptions)) {
+    $sort = 'date';
+}
+
+$conn = getConnectionToDatabase();
+$result = $conn->query('SELECT * FROM content ORDER BY ' . $sortOptions[$sort]['sql']);
+$rows = $result->fetch_all(MYSQLI_ASSOC);
+$conn->close();
+
+$pageTitle = 'All Content';
+$pageSubtitle = count($rows) . ' items in your plan';
+$activePage = 'view.php';
+require __DIR__ . '/includes/header.php';
+?>
+<section class="card-panel p-0">
+    <div class="table-toolbar">
+        <div class="search-box">
+            <i class="bi bi-search"></i>
+            <input type="search" id="searchInput" class="form-control" placeholder="Search title or platform"
+                   aria-label="Search title or platform">
+        </div>
+        <div class="btn-group status-tabs" role="group" aria-label="Filter status">
+            <button type="button" class="btn active" data-status="">All</button>
+            <?php foreach (STATUS_OPTIONS as $status) : ?>
+                <button type="button" class="btn" data-status="<?= e($status) ?>"><?= e($status) ?></button>
+            <?php endforeach; ?>
+        </div>
+        <div class="dropdown ms-lg-auto">
+            <button class="btn btn-light dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                <i class="bi bi-sort-down me-1"></i>Sort: <?= e($sortOptions[$sort]['label']) ?>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end">
+                <?php foreach ($sortOptions as $key => $option) : ?>
+                    <li>
+                        <a class="dropdown-item <?= $key === $sort ? 'active' : '' ?>"
+                           href="view.php?sort=<?= e($key) ?>"><?= e($option['label']) ?></a>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
         </div>
     </div>
 
-    <!-- Order by -->
-    <div class="mb-3">
-        <span>Order by: </span>
-        <a href="view.php?order=publish_date" class="btn btn-sm btn-outline-secondary <?= $order == 'publish_date' ? 'active' : '' ?>">Date</a>
-        <a href="view.php?order=priority_level" class="btn btn-sm btn-outline-secondary <?= $order == 'priority_level' ? 'active' : '' ?>">Priority</a>
-    </div>
-
-    <!-- Content Table -->
-    <table class="table table-bordered" id="contentTable">
-        <thead>
-            <tr>
-                <th>Title</th>
-                <th>Platform</th>
-                <th>Type</th>
-                <th>Status</th>
-                <th>Date</th>
-                <th>Priority</th>
-                <th>Notes</th>
-                <th>Actions</th>
-            </tr>
-        </thead>
-        <tbody>
-        <?php
-        $sql = "SELECT * FROM content ORDER BY $order $orderDirection";
-        $result = $conn->query($sql);
-        while ($row = $result->fetch_assoc()) {
-            $statusClass = 'badge-secondary';
-            if ($row['status'] === 'Scheduled') $statusClass = 'badge-warning';
-            elseif ($row['status'] === 'Posted') $statusClass = 'badge-success';
-
-            echo "<tr>
-                <td>{$row['title']}</td>
-                <td>{$row['platform']}</td>
-                <td>{$row['content_type']}</td>
-                <td><span class='badge $statusClass'>{$row['status']}</span></td>
-                <td>{$row['publish_date']}</td>
-                <td>{$row['priority_level']}</td>
-                <td title='" . htmlspecialchars($row['notes']) . "'>" . (strlen($row['notes']) > 30 ? substr($row['notes'], 0, 30) . '...' : $row['notes']) . "</td>
-                <td>
-                    <a href='edit.php?id={$row['id']}' class='btn btn-sm btn-warning'>✏️ Edit</a>
-                    <a href='delete.php?id={$row['id']}' class='btn btn-sm btn-danger'>🗑️ Delete</a>
-                </td>
-            </tr>";
-        }
-        $conn->close();
-        ?>
-        </tbody>
-    </table>
-</div>
-
-<script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
-<script>
-  $(document).ready(function () {
-    $('#searchInput, #statusFilter').on('input change', function () {
-      const searchVal = $('#searchInput').val().toLowerCase();
-      const statusVal = $('#statusFilter').val().toLowerCase();
-      $('#contentTable tbody tr').each(function () {
-        const title = $(this).find('td:nth-child(1)').text().toLowerCase();
-        const platform = $(this).find('td:nth-child(2)').text().toLowerCase();
-        const status = $(this).find('td:nth-child(4)').text().toLowerCase();
-        const match = (title.includes(searchVal) || platform.includes(searchVal)) &&
-                      (statusVal === '' || status.includes(statusVal));
-        $(this).toggle(match);
-      });
-    });
-  });
-</script>
-</body>
-</html>
+    <?php if (!$rows) : ?>
+        <div class="empty-state">
+            <i class="bi bi-inbox"></i>
+            <p>No content yet. Start by planning your first post.</p>
+            <a href="add.php" class="btn btn-primary">Add content</a>
+        </div>
+    <?php else : ?>
+        <?php require __DIR__ . '/includes/content_table.php'; ?>
+        <div class="empty-state compact" id="noMatch" hidden>
+            <i class="bi bi-search"></i>
+            <p>No content matches your search.</p>
+        </div>
+        <div class="table-footer" id="rowCount"></div>
+    <?php endif; ?>
+</section>
+<?php
+require __DIR__ . '/includes/footer.php';

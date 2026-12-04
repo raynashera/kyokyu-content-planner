@@ -1,103 +1,131 @@
-<?php include('db_connect.php'); ?>
-<?php $conn = getConnectionToDatabase(); ?>
 <?php
-$platform = isset($_GET['platform']) ? $_GET['platform'] : '';
-$status = isset($_GET['status']) ? $_GET['status'] : '';
-$sql = "SELECT * FROM content WHERE 1=1";
-if (!empty($platform)) {
-    $platform = $conn->real_escape_string($platform);
-    $sql .= " AND platform LIKE '%$platform%'";
-}
-if (!empty($status)) {
-    $status = $conn->real_escape_string($status);
-    $sql .= " AND status = '$status'";
-}
-$result = $conn->query($sql);
-?>
-<!DOCTYPE html>
-<html>
-<head>
-    <title>Filter Content</title>
-    <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/4.5.2/css/bootstrap.min.css">
-    <style>
-        .badge-secondary { background-color: #6c757d; }
-        .badge-warning { background-color: #ffc107; color: black; }
-        .badge-success { background-color: #28a745; }
-        .table thead th {
-            position: sticky;
-            top: 0;
-            background: white;
-            z-index: 1;
-        }
-    </style>
-</head>
-<body>
-<div class="container">
-    <?php include('menu.php'); ?>
-    <h2>Filter Content</h2>
 
-    <!-- Filter Form -->
-    <form method="get" class="mb-4">
-  <div class="form-row align-items-end">
-    <div class="col-md-4">
-      <label for="platform">Platform</label>
-      <input type="text" id="platform" name="platform" class="form-control"
-             value="<?= htmlspecialchars($platform) ?>" placeholder="Enter platform...">
+require_once __DIR__ . '/db_connect.php';
+require_once __DIR__ . '/includes/functions.php';
+
+$filters = [
+    'platform' => trim((string) ($_GET['platform'] ?? '')),
+    'status'   => (string) ($_GET['status'] ?? ''),
+    'from'     => (string) ($_GET['from'] ?? ''),
+    'to'       => (string) ($_GET['to'] ?? ''),
+    'priority' => (string) ($_GET['priority'] ?? ''),
+];
+
+// Susun query secara dinamis, tetapi nilai input SELALU lewat parameter (?)
+$sql = 'SELECT * FROM content WHERE 1 = 1';
+$types = '';
+$params = [];
+
+if ($filters['platform'] !== '') {
+    $sql .= ' AND platform LIKE ?';
+    $types .= 's';
+    $params[] = '%' . $filters['platform'] . '%';
+}
+if (in_array($filters['status'], STATUS_OPTIONS, true)) {
+    $sql .= ' AND status = ?';
+    $types .= 's';
+    $params[] = $filters['status'];
+}
+if (DateTime::createFromFormat('Y-m-d', $filters['from'])) {
+    $sql .= ' AND publish_date >= ?';
+    $types .= 's';
+    $params[] = $filters['from'];
+}
+if (DateTime::createFromFormat('Y-m-d', $filters['to'])) {
+    $sql .= ' AND publish_date <= ?';
+    $types .= 's';
+    $params[] = $filters['to'];
+}
+$priority = filter_var($filters['priority'], FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 5]]);
+if ($priority !== false) {
+    $sql .= ' AND priority_level = ?';
+    $types .= 'i';
+    $params[] = $priority;
+}
+$sql .= ' ORDER BY publish_date ASC';
+
+$conn = getConnectionToDatabase();
+$stmt = $conn->prepare($sql);
+if ($params) {
+    $stmt->bind_param($types, ...$params);
+}
+$stmt->execute();
+$rows = $stmt->get_result()->fetch_all(MYSQLI_ASSOC);
+$stmt->close();
+$conn->close();
+
+$isFiltered = count($params) > 0;
+
+$pageTitle = 'Filter Content';
+$pageSubtitle = 'Find content by platform, status, date, or priority';
+$activePage = 'filter.php';
+require __DIR__ . '/includes/header.php';
+?>
+<form method="get" action="filter.php" class="card-panel filter-panel mb-4">
+    <div class="row g-3 align-items-end">
+        <div class="col-md-6 col-xl-3">
+            <label for="platform" class="form-label">Platform</label>
+            <input type="text" id="platform" name="platform" class="form-control" list="platformList"
+                   value="<?= e($filters['platform']) ?>" placeholder="Any platform">
+            <datalist id="platformList">
+                <?php foreach (PLATFORM_SUGGESTIONS as $option) : ?>
+                    <option value="<?= e($option) ?>"></option>
+                <?php endforeach; ?>
+            </datalist>
+        </div>
+        <div class="col-md-6 col-xl-2">
+            <label for="status" class="form-label">Status</label>
+            <select id="status" name="status" class="form-select">
+                <option value="">Any status</option>
+                <?php foreach (STATUS_OPTIONS as $option) : ?>
+                    <option value="<?= e($option) ?>" <?= $filters['status'] === $option ? 'selected' : '' ?>>
+                        <?= e($option) ?>
+                    </option>
+                <?php endforeach; ?>
+            </select>
+        </div>
+        <div class="col-6 col-xl-2">
+            <label for="from" class="form-label">From</label>
+            <input type="date" id="from" name="from" class="form-control" value="<?= e($filters['from']) ?>">
+        </div>
+        <div class="col-6 col-xl-2">
+            <label for="to" class="form-label">To</label>
+            <input type="date" id="to" name="to" class="form-control" value="<?= e($filters['to']) ?>">
+        </div>
+        <div class="col-md-6 col-xl-1">
+            <label for="priority" class="form-label">Priority</label>
+            <select id="priority" name="priority" class="form-select">
+                <option value="">Any</option>
+                <?php for ($level = 1; $level <= 5; $level++) : ?>
+                    <option value="<?= $level ?>" <?= $priority === $level ? 'selected' : '' ?>>P<?= $level ?></option>
+                <?php endfor; ?>
+            </select>
+        </div>
+        <div class="col-md-6 col-xl-2 d-flex gap-2">
+            <button type="submit" class="btn btn-primary flex-fill"><i class="bi bi-funnel me-1"></i>Apply</button>
+            <a href="filter.php" class="btn btn-light" title="Reset filters" aria-label="Reset filters">
+                <i class="bi bi-arrow-counterclockwise"></i>
+            </a>
+        </div>
     </div>
-    <div class="col-md-4">
-      <label for="status">Status</label>
-      <select id="status" name="status" class="form-control">
-        <option value="">-- All --</option>
-        <option value="Draft" <?= $status == 'Draft' ? 'selected' : '' ?>>Draft</option>
-        <option value="Scheduled" <?= $status == 'Scheduled' ? 'selected' : '' ?>>Scheduled</option>
-        <option value="Posted" <?= $status == 'Posted' ? 'selected' : '' ?>>Posted</option>
-      </select>
-    </div>
-    <div class="col-auto">
-      <button type="submit" class="btn btn-primary btn-block mt-4">🔍 Filter</button>
-    </div>
-    <div class="col-auto">
-      <a href="filter.php" class="btn btn-secondary btn-block mt-4">❌ Clear Filter</a>
-    </div>
-  </div>
 </form>
 
-    
-
-    <!-- Results Table -->
-    <table class="table table-bordered">
-        <thead>
-        <tr>
-            <th>Title</th>
-            <th>Platform</th>
-            <th>Type</th>
-            <th>Status</th>
-            <th>Date</th>
-            <th>Priority</th>
-            <th>Notes</th>
-        </tr>
-        </thead>
-        <tbody>
-        <?php
-        while ($row = $result->fetch_assoc()) {
-            $statusClass = 'badge-secondary';
-            if ($row['status'] === 'Scheduled') $statusClass = 'badge-warning';
-            elseif ($row['status'] === 'Posted') $statusClass = 'badge-success';
-
-            echo "<tr>
-                <td>{$row['title']}</td>
-                <td>{$row['platform']}</td>
-                <td>{$row['content_type']}</td>
-                <td><span class='badge $statusClass'>{$row['status']}</span></td>
-                <td>{$row['publish_date']}</td>
-                <td>{$row['priority_level']}</td>
-                <td title='" . htmlspecialchars($row['notes']) . "'>" . (strlen($row['notes']) > 30 ? substr($row['notes'], 0, 30) . '...' : $row['notes']) . "</td>
-            </tr>";
-        }
-        $conn->close();
-        ?>
-        </tbody>
-    </table>
-</div>
-</body>
-</html>
+<section class="card-panel p-0">
+    <div class="table-toolbar">
+        <h2 class="panel-title mb-0">
+            <?= $isFiltered ? 'Results' : 'All content' ?>
+            <span class="count-badge"><?= count($rows) ?></span>
+        </h2>
+    </div>
+    <?php if (!$rows) : ?>
+        <div class="empty-state">
+            <i class="bi bi-funnel"></i>
+            <p>No content matches these filters.</p>
+            <a href="filter.php" class="btn btn-light">Reset filters</a>
+        </div>
+    <?php else : ?>
+        <?php require __DIR__ . '/includes/content_table.php'; ?>
+    <?php endif; ?>
+</section>
+<?php
+require __DIR__ . '/includes/footer.php';

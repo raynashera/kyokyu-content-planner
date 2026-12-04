@@ -6,7 +6,5 @@ return [
     'username' => 'root',
     'password' => '',
     'database' => 'contentplanner',
-    // Isi path sertifikat CA hanya jika memakai database cloud (mis. Aiven).
-    // Biarkan null untuk MySQL lokal.
     'ssl_ca'   => null,
 ];
