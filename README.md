@@ -4,12 +4,6 @@ A web app for planning social media content: record each piece's title, platform
 status, publish date, priority, and notes, then manage everything from a dashboard,
 a calendar, and a searchable table.
 
-Built as the **AFL-2 assignment for Web Design & Development** (Information Systems for
-Business, Universitas Ciputra, even semester 2024/2025), then refactored for security and
-redesigned for this portfolio.
-
-![Dashboard](docs/screenshots/dashboard.png)
-
 ## Features
 
 - **Dashboard**: content count per status, monthly calendar (list view on mobile), and the
@@ -21,10 +15,6 @@ redesigned for this portfolio.
   saving, and the same rules re-checked on the server
 - **Delete**: confirmation dialog; data is only removed through a POST request
 - Responsive layout with a collapsible sidebar on small screens
-
-| All content | Add content | Mobile |
-| --- | --- | --- |
-| ![All content](docs/screenshots/all-content.png) | ![Add content](docs/screenshots/add-content.png) | ![Mobile](docs/screenshots/mobile.png) |
 
 ## Tech stack
 
