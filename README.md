@@ -51,8 +51,7 @@ internet connection is needed for the full styling.
 ├── assets/
 │   ├── css/styles.css        Theme on top of Bootstrap
 │   └── js/validate.js        Form validation, confirm dialog, table search
-├── database/contentplanner.sql
-└── docs/screenshots/
+└── database/contentplanner.sql
 ```
 
 ## Security notes
@@ -64,27 +63,6 @@ internet connection is needed for the full styling.
   be bypassed.
 - Database credentials live in `config.php`, which is never committed.
 - Connection errors are written to the server log; users only see a generic message.
-
-## What changed after the original submission
-
-| Area | Original | Now |
-| --- | --- | --- |
-| Credentials | Password inside `db_connect.php` | Separate, git-ignored `config.php` |
-| Filter query | String concatenation with `real_escape_string` | Prepared statement |
-| Output | Database values printed without escaping (XSS) | Escaped everywhere |
-| Server validation | None | Required fields, lengths, status list, date, priority 1-5 |
-| Edit / delete by ID | `$_GET['id']` used unchecked | Validated integer, "not found" handled |
-| Search on All Content | Broken (script read a missing `#statusFilter` element) | Working search + status tabs |
-| JavaScript validation | `validate.js` never loaded | Loaded on every page, inline error messages |
-| Stylesheet | Wrong path, never applied | Single theme file used by all pages |
-| UI | Bootstrap 4, separate menu file | Bootstrap 5 dashboard layout with shared templates |
-
-## Notes
-
-- The original assignment asked for a cloud database (Aiven). This version runs on a local
-  MySQL database so it is easy to try. The connection still supports cloud databases over
-  SSL through the `ssl_ca` setting in `config.php`.
-- Priority uses P1 (most urgent) to P5 (least urgent).
 
 ## License
 
